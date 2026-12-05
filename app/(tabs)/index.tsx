@@ -11,7 +11,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useUIStore } from '@/src/store/ui';
-import { useExpensesForMonth, useMonthTotal } from '@/src/features/expenses/hooks';
+import { useExpensesForMonth, useMonthSummary } from '@/src/features/expenses/hooks';
 import { getOverallBudget } from '@/src/features/budgets/queries';
 import { MonthSwitcher } from '@/src/features/expenses/components/MonthSwitcher';
 import { SummaryCard } from '@/src/features/expenses/components/SummaryCard';
@@ -25,7 +25,7 @@ export default function HomeScreen() {
   const { colors } = useAppTheme();
   const { selectedMonth } = useUIStore();
   const { expenses, loading, refetch: refetchExpenses } = useExpensesForMonth(selectedMonth);
-  const { total: totalSpent, refetch: refetchTotal } = useMonthTotal(selectedMonth);
+  const { summary, refetch: refetchTotal } = useMonthSummary(selectedMonth);
   const [overallBudget, setOverallBudget] = React.useState<number | null>(null);
 
   const fetchBudget = useCallback(async () => {
@@ -111,7 +111,10 @@ export default function HomeScreen() {
         <MonthSwitcher />
 
         <SummaryCard
-          totalSpentMinor={totalSpent}
+          spentMinor={summary.expenseMinor}
+          incomeMinor={summary.incomeMinor}
+          balanceMinor={summary.balanceMinor}
+          savingsRate={summary.savingsRate}
           overallBudgetMinor={overallBudget}
         />
 

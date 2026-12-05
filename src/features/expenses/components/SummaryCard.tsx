@@ -4,13 +4,29 @@ import { formatMoney } from '@/src/lib/money';
 import { useAppTheme } from '@/src/theme';
 
 interface SummaryCardProps {
-  totalSpentMinor: number;
+  spentMinor: number;
+  incomeMinor: number;
+  balanceMinor: number;
+  savingsRate: number;
   overallBudgetMinor: number | null;
   currency?: string;
 }
 
+function Stat({ label, value, color }: { label: string; value: string; color: string }) {
+  const { colors } = useAppTheme();
+  return (
+    <View style={styles.stat}>
+      <Text style={[styles.statLabel, { color: colors.textSecondary }]}>{label}</Text>
+      <Text style={[styles.statValue, { color }]}>{value}</Text>
+    </View>
+  );
+}
+
 export function SummaryCard({
-  totalSpentMinor,
+  spentMinor,
+  incomeMinor,
+  balanceMinor,
+  savingsRate,
   overallBudgetMinor,
   currency = 'INR',
 }: SummaryCardProps) {
@@ -18,7 +34,7 @@ export function SummaryCard({
 
   const percentage =
     overallBudgetMinor && overallBudgetMinor > 0
-      ? Math.min(Math.round((totalSpentMinor / overallBudgetMinor) * 100), 100)
+      ? Math.min(Math.round((spentMinor / overallBudgetMinor) * 100), 100)
       : null;
 
   let progressColor = colors.success;
@@ -30,12 +46,20 @@ export function SummaryCard({
     }
   }
 
+  const balanceColor = balanceMinor >= 0 ? colors.success : colors.danger;
+
   return (
     <View style={[styles.card, { backgroundColor: colors.surface }]}>
-      <Text style={[styles.label, { color: colors.textSecondary }]}>Total Spent This Month</Text>
-      <Text style={[styles.totalAmount, { color: colors.text }]}>
-        {formatMoney(totalSpentMinor, currency)}
+      <Text style={[styles.label, { color: colors.textSecondary }]}>Balance This Month</Text>
+      <Text style={[styles.totalAmount, { color: balanceColor }]}>
+        {formatMoney(balanceMinor, currency)}
       </Text>
+
+      <View style={styles.statsRow}>
+        <Stat label="Income" value={formatMoney(incomeMinor, currency)} color={colors.success} />
+        <Stat label="Spent" value={formatMoney(spentMinor, currency)} color={colors.danger} />
+        <Stat label="Saved" value={`${savingsRate}%`} color={colors.text} />
+      </View>
 
       {overallBudgetMinor !== null ? (
         <View style={styles.budgetSection}>
@@ -43,12 +67,7 @@ export function SummaryCard({
             <Text style={[styles.budgetDetail, { color: colors.textSecondary }]}>
               Budget: {formatMoney(overallBudgetMinor, currency)}
             </Text>
-            <Text
-              style={[
-                styles.percentageText,
-                { color: progressColor },
-              ]}
-            >
+            <Text style={[styles.percentageText, { color: progressColor }]}>
               {percentage}%
             </Text>
           </View>
@@ -96,6 +115,23 @@ const styles = StyleSheet.create({
     fontSize: 32,
     fontWeight: '800',
     marginVertical: 6,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginVertical: 10,
+  },
+  stat: {
+    flex: 1,
+  },
+  statLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  statValue: {
+    fontSize: 15,
+    fontWeight: '700',
+    marginTop: 2,
   },
   budgetSection: {
     marginTop: 8,

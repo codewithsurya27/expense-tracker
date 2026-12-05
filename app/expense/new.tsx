@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   View,
   Text,
@@ -21,31 +21,53 @@ import { getLocalDate } from '@/src/lib/dates';
 import { useAppTheme } from '@/src/theme';
 
 const PAYMENT_METHODS = ['cash', 'card', 'upi', 'bank', 'other'] as const;
+type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+type EntryType = 'expense' | 'income';
 
-export default function NewExpenseModal() {
+export default function NewEntryModal() {
   const { colors } = useAppTheme();
 
+  const [entryType, setEntryType] = useState<EntryType>('expense');
   const [categories, setCategories] = useState<Category[]>([]);
   const [selectedCatId, setSelectedCatId] = useState<string>('');
   const [amountStr, setAmountStr] = useState<string>('');
   const [note, setNote] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'upi' | 'bank' | 'other'>('cash');
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
   const [currency, setCurrency] = useState<string>('INR');
   const [localDate, setLocalDate] = useState<string>(getLocalDate());
   const [saving, setSaving] = useState<boolean>(false);
 
+  const isIncome = entryType === 'income';
+  const accent = isIncome ? colors.success : colors.primary;
+
   useEffect(() => {
-    getAllCategories().then((cats) => {
-      setCategories(cats);
-      if (cats.length > 0) setSelectedCatId(cats[0].id);
-    });
+    getAllCategories().then(setCategories);
     getDefaultCurrency().then(setCurrency);
   }, []);
+
+  const visibleCategories = useMemo(
+    () => categories.filter((c) => c.type === entryType),
+    [categories, entryType]
+  );
+
+  // Keep the selected category valid for the current entry type.
+  useEffect(() => {
+    if (visibleCategories.some((c) => c.id === selectedCatId)) return;
+    const preferred = isIncome ? visibleCategories.find((c) => c.name === 'Salary') : undefined;
+    const fallback = preferred ?? visibleCategories[0];
+    setSelectedCatId(fallback ? fallback.id : '');
+  }, [visibleCategories, selectedCatId, isIncome]);
+
+  const switchType = (type: EntryType) => {
+    setEntryType(type);
+    if (type === 'income' && paymentMethod === 'cash') setPaymentMethod('bank');
+    if (type === 'expense' && paymentMethod === 'bank') setPaymentMethod('cash');
+  };
 
   const handleSave = async () => {
     const minorUnits = parseMoney(amountStr);
     if (minorUnits <= 0) {
-      Alert.alert('Invalid Amount', 'Please input an expense amount greater than 0.');
+      Alert.alert('Invalid Amount', `Please enter an ${isIncome ? 'income' : 'expense'} amount greater than 0.`);
       return;
     }
     if (!selectedCatId) {
@@ -55,6 +77,7 @@ export default function NewExpenseModal() {
 
     try {
       setSaving(true);
+      // The category's type (expense or income) decides how the row is counted in totals.
       await createExpense({
         amountMinor: minorUnits,
         currency,
@@ -72,7 +95,7 @@ export default function NewExpenseModal() {
 
       router.back();
     } catch (err: any) {
-      Alert.alert('Save Failed', err.message || 'Could not record expense.');
+      Alert.alert('Save Failed', err.message || 'Could not record transaction.');
     } finally {
       setSaving(false);
     }
@@ -80,29 +103,47 @@ export default function NewExpenseModal() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
-      {/* Top action header */}
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
           <Ionicons name="close" size={24} color={colors.text} />
         </TouchableOpacity>
-        <Text style={[styles.title, { color: colors.text }]}>Add Expense</Text>
+        <Text style={[styles.title, { color: colors.text }]}>
+          {isIncome ? 'Add Income' : 'Add Expense'}
+        </Text>
         <TouchableOpacity
           onPress={handleSave}
           disabled={saving}
-          style={[styles.saveHeaderBtn, { backgroundColor: colors.primary }]}
+          style={[styles.saveHeaderBtn, { backgroundColor: accent }]}
         >
           <Text style={styles.saveHeaderText}>Save</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        {/* Expense / Income toggle */}
+        <View style={[styles.typeToggle, { backgroundColor: colors.surface }]}>
+          {(['expense', 'income'] as const).map((t) => {
+            const active = entryType === t;
+            const activeColor = t === 'income' ? colors.success : colors.primary;
+            return (
+              <TouchableOpacity
+                key={t}
+                style={[styles.typeBtn, active && { backgroundColor: activeColor }]}
+                onPress={() => switchType(t)}
+              >
+                <Text style={[styles.typeBtnText, { color: active ? '#FFF' : colors.text }]}>
+                  {t === 'income' ? 'Income / Salary' : 'Expense'}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
         {/* Amount Input */}
         <View style={[styles.amountCard, { backgroundColor: colors.surface }]}>
-          <Text style={[styles.currencyLabel, { color: colors.textSecondary }]}>
-            {currency}
-          </Text>
+          <Text style={[styles.currencyLabel, { color: colors.textSecondary }]}>{currency}</Text>
           <TextInput
-            style={[styles.amountInput, { color: colors.text }]}
+            style={[styles.amountInput, { color: isIncome ? colors.success : colors.text }]}
             placeholder="0.00"
             placeholderTextColor={colors.textSecondary}
             keyboardType="decimal-pad"
@@ -115,7 +156,7 @@ export default function NewExpenseModal() {
         {/* Category selector */}
         <Text style={[styles.label, { color: colors.textSecondary }]}>Category</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
-          {categories.map((c) => {
+          {visibleCategories.map((c) => {
             const isSelected = selectedCatId === c.id;
             return (
               <TouchableOpacity
@@ -147,7 +188,9 @@ export default function NewExpenseModal() {
         </ScrollView>
 
         {/* Payment method */}
-        <Text style={[styles.label, { color: colors.textSecondary }]}>Payment Method</Text>
+        <Text style={[styles.label, { color: colors.textSecondary }]}>
+          {isIncome ? 'Received Via' : 'Payment Method'}
+        </Text>
         <View style={styles.methodsRow}>
           {PAYMENT_METHODS.map((m) => {
             const isSelected = paymentMethod === m;
@@ -157,7 +200,7 @@ export default function NewExpenseModal() {
                 style={[
                   styles.methodBtn,
                   { backgroundColor: colors.surface },
-                  isSelected && { backgroundColor: colors.primary },
+                  isSelected && { backgroundColor: accent },
                 ]}
                 onPress={() => setPaymentMethod(m)}
               >
@@ -187,7 +230,7 @@ export default function NewExpenseModal() {
         <Text style={[styles.label, { color: colors.textSecondary }]}>Note (Optional)</Text>
         <TextInput
           style={[styles.textInput, { backgroundColor: colors.surface, color: colors.text }]}
-          placeholder="What was this for?"
+          placeholder={isIncome ? 'e.g. March salary' : 'What was this for?'}
           placeholderTextColor={colors.textSecondary}
           value={note}
           onChangeText={setNote}
@@ -228,6 +271,22 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: 16,
     paddingBottom: 40,
+  },
+  typeToggle: {
+    flexDirection: 'row',
+    borderRadius: 14,
+    padding: 4,
+    marginTop: 8,
+  },
+  typeBtn: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 10,
+    alignItems: 'center',
+  },
+  typeBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   amountCard: {
     alignItems: 'center',

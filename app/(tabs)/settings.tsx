@@ -160,6 +160,14 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </View>
 
+        {/* Install on iPhone */}
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>Install on iPhone</Text>
+          <Text style={[styles.sectionSub, { color: colors.textSecondary }]}>
+            Open this app's web address in Safari, tap the Share button, then choose Add to Home Screen. It opens full-screen like a native app. Your data stays in this browser on this phone.
+          </Text>
+        </View>
+
         {/* About info */}
         <View style={[styles.sectionCard, { backgroundColor: colors.surface }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>App Information</Text>

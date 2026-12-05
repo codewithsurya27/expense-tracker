@@ -283,3 +283,39 @@ export async function searchExpenses(filters: ExpenseFilters): Promise<ExpenseWi
     category: r.category,
   }));
 }
+
+export interface MonthSummary {
+  incomeMinor: number;
+  expenseMinor: number;
+  balanceMinor: number;
+  savingsRate: number; // percentage of income kept (can be negative)
+}
+
+/**
+ * Income, spending, balance and savings rate for a month, in one SQL pass.
+ */
+export async function getMonthSummary(monthKey: string): Promise<MonthSummary> {
+  const { start, end } = getMonthRange(monthKey);
+
+  const rows = await db
+    .select({
+      type: categories.type,
+      total: sql<number>`COALESCE(SUM(${expenses.amountMinor}), 0)`,
+    })
+    .from(expenses)
+    .innerJoin(categories, eq(expenses.categoryId, categories.id))
+    .where(and(isNull(expenses.deletedAt), between(expenses.localDate, start, end)))
+    .groupBy(categories.type);
+
+  let incomeMinor = 0;
+  let expenseMinor = 0;
+  for (const r of rows) {
+    if (r.type === 'income') incomeMinor = Number(r.total);
+    else expenseMinor = Number(r.total);
+  }
+
+  const balanceMinor = incomeMinor - expenseMinor;
+  const savingsRate = incomeMinor > 0 ? Math.round((balanceMinor / incomeMinor) * 100) : 0;
+
+  return { incomeMinor, expenseMinor, balanceMinor, savingsRate };
+}

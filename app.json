@@ -22,7 +22,14 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "single"
+      "output": "single",
+      "name": "Expense Tracker",
+      "shortName": "Expenses",
+      "lang": "en",
+      "display": "standalone",
+      "orientation": "portrait",
+      "backgroundColor": "#F9FAFB",
+      "themeColor": "#6366F1"
     },
     "plugins": [
       "expo-router",

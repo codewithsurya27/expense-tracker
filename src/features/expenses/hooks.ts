@@ -1,3 +1,4 @@
+import { getMonthSummary, MonthSummary } from './queries';
 import { useState, useEffect, useCallback } from 'react';
 import {
   getExpensesForMonth,
@@ -138,4 +139,34 @@ export function useTopExpenses(monthKey: string, limit: number = 5) {
   }, [fetchTop]);
 
   return { topList, loading, refetch: fetchTop };
+}
+
+/**
+ * Income / spent / balance summary for a month
+ */
+export function useMonthSummary(monthKey: string) {
+  const [summary, setSummary] = useState<MonthSummary>({
+    incomeMinor: 0,
+    expenseMinor: 0,
+    balanceMinor: 0,
+    savingsRate: 0,
+  });
+  const [loading, setLoading] = useState(true);
+
+  const fetchSummary = useCallback(async () => {
+    try {
+      setLoading(true);
+      setSummary(await getMonthSummary(monthKey));
+    } catch (err) {
+      console.error('Error fetching month summary:', err);
+    } finally {
+      setLoading(false);
+    }
+  }, [monthKey]);
+
+  useEffect(() => {
+    fetchSummary();
+  }, [fetchSummary]);
+
+  return { summary, loading, refetch: fetchSummary };
 }
