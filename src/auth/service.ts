@@ -1,4 +1,6 @@
-import { openDatabaseAsync, SQLiteDatabase } from 'expo-sqlite';
+import { openDatabaseAsync } from 'expo-sqlite';
+import { Platform } from 'react-native';
+import { openWebDb } from '@/src/db/webStore';
 import * as Crypto from 'expo-crypto';
 import type { GoogleProfile } from './google';
 import { supabase, cloudEnabled } from '@/src/cloud/supabase';
@@ -35,11 +37,11 @@ const LEGACY_DB_NAME = 'expense_tracker.db';
 const MIN_PASSWORD_LENGTH = 8;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-let _authDb: SQLiteDatabase | null = null;
+let _authDb: any = null;
 
 async function authDb(): Promise<SQLiteDatabase> {
   if (!_authDb) {
-    const db = await openDatabaseAsync('auth.db');
+    const db = Platform.OS === 'web' ? await openWebDb('auth.db') : await openDatabaseAsync('auth.db');
     await db.execAsync(`
       CREATE TABLE IF NOT EXISTS users (
         id TEXT PRIMARY KEY NOT NULL,
