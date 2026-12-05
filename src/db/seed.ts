@@ -1,4 +1,5 @@
 import * as Crypto from 'expo-crypto';
+import { uuidV5 } from '@/src/lib/ids';
 import { db } from './client';
 import { categories } from './schema';
 import { count } from 'drizzle-orm';
@@ -38,7 +39,7 @@ export async function seedCategoriesIfEmpty(): Promise<void> {
     const now = new Date().toISOString();
     for (const cat of DEFAULT_CATEGORIES) {
       await db.insert(categories).values({
-        id: Crypto.randomUUID(),
+        id: uuidV5(`category:${cat.name}`),
         name: cat.name,
         icon: cat.icon,
         color: cat.color,

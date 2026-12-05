@@ -1,4 +1,4 @@
-import { openDatabaseAsync } from 'expo-sqlite';
+import { openDatabaseAsync, SQLiteDatabase } from 'expo-sqlite';
 import { Platform } from 'react-native';
 import { openWebDb } from '@/src/db/webStore';
 import * as Crypto from 'expo-crypto';

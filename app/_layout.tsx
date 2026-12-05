@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DatabaseProvider } from '@/src/db/client';
 import { materializeRecurring } from '@/src/features/recurring/service';
+import { SyncRunner } from '@/src/cloud/SyncRunner';
 import { AuthProvider, useAuth } from '@/src/auth/context';
 import { useAppTheme } from '@/src/theme';
 
@@ -30,7 +31,7 @@ function AppGate() {
     if (!ready) return;
     const inAuth = segments[0] === 'auth';
     if (!session && !inAuth) router.replace('/auth/sign-in');
-    else if (session && inAuth && segments[1] !== 'reset') router.replace('/');
+    else if (session && inAuth && (segments as string[])[1] !== 'reset') router.replace('/');
   }, [ready, session, segments, router]);
 
   if (!ready) {
@@ -62,6 +63,7 @@ function AppGate() {
   return (
     <DatabaseProvider key={session.userId} dbName={session.dbName}>
       <RecurringRunner />
+      <SyncRunner />
       <StatusBar style={isDark ? 'light' : 'dark'} />
       {screens}
     </DatabaseProvider>

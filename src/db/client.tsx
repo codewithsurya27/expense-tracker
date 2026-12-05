@@ -6,6 +6,7 @@ import { drizzle as drizzleProxy } from 'drizzle-orm/sqlite-proxy';
 import * as schema from './schema';
 import { seedCategoriesIfEmpty } from './seed';
 import { openWebDb, WebDb } from './webStore';
+import { prepareDatabase } from './syncSetup';
 
 const SCHEMA_SQL = `
 PRAGMA foreign_keys = ON;
@@ -164,6 +165,11 @@ export const expoDb = new Proxy({} as SQLiteDatabase, {
   },
 });
 
+/** Raw access to the active account database, for the sync engine. Call only after setup. */
+export async function getRawDb(): Promise<any> {
+  return Platform.OS === 'web' ? getWebDb() : getNativeAsync();
+}
+
 /** Creates the tables for the active account database and seeds default categories. */
 async function initializeSchema(): Promise<void> {
   if (_initPromise) return _initPromise;
@@ -175,6 +181,8 @@ async function initializeSchema(): Promise<void> {
       const native = await getNativeAsync();
       await native.execAsync(`PRAGMA journal_mode = WAL;\n${SCHEMA_SQL}`);
     }
+    const adapter = Platform.OS === 'web' ? await getWebDb() : await getNativeAsync();
+    await prepareDatabase(adapter as any);
     _drizzle = createDrizzle();
     await seedCategoriesIfEmpty();
   })().catch((err) => {

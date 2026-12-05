@@ -2,7 +2,7 @@
 -- Every table holds only the signed-in user's rows (Row Level Security).
 
 create table if not exists public.categories (
-  id uuid primary key,
+  id uuid not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   name text not null,
   icon text not null,
@@ -12,11 +12,12 @@ create table if not exists public.categories (
   is_archived boolean not null default false,
   created_at timestamptz not null,
   updated_at timestamptz not null default now(),
-  deleted_at timestamptz
+  deleted_at timestamptz,
+  primary key (user_id, id)
 );
 
 create table if not exists public.expenses (
-  id uuid primary key,
+  id uuid not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   amount_minor bigint not null,
   currency text not null default 'INR',
@@ -28,11 +29,12 @@ create table if not exists public.expenses (
   recurring_id uuid,
   created_at timestamptz not null,
   updated_at timestamptz not null default now(),
-  deleted_at timestamptz
+  deleted_at timestamptz,
+  primary key (user_id, id)
 );
 
 create table if not exists public.budgets (
-  id uuid primary key,
+  id uuid not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   category_id uuid,
   period text not null default 'monthly',
@@ -40,11 +42,12 @@ create table if not exists public.budgets (
   currency text not null default 'INR',
   start_month text not null,
   updated_at timestamptz not null default now(),
-  deleted_at timestamptz
+  deleted_at timestamptz,
+  primary key (user_id, id)
 );
 
 create table if not exists public.recurring_rules (
-  id uuid primary key,
+  id uuid not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   amount_minor bigint not null,
   currency text not null default 'INR',
@@ -56,7 +59,8 @@ create table if not exists public.recurring_rules (
   end_date date,
   is_active boolean not null default true,
   updated_at timestamptz not null default now(),
-  deleted_at timestamptz
+  deleted_at timestamptz,
+  primary key (user_id, id)
 );
 
 -- Only the owner can read or write their rows.
