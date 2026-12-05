@@ -65,6 +65,7 @@ if (fs.existsSync(indexPath)) {
     '<meta name="apple-mobile-web-app-title" content="Expenses" />',
     '<link rel="manifest" href="/manifest.json" />',
     '<link rel="apple-touch-icon" href="/apple-touch-icon.png" />',
+    '<script src="https://accounts.google.com/gsi/client" async defer></script>',
   ];
   if (!html.includes('apple-mobile-web-app-capable')) {
     html = html.replace('</head>', tags.join('\n') + '\n</head>');

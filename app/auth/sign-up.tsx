@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Alert, Text, View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { signUp, establishSession } from '@/src/auth/service';
+import { signUp, establishSession, signInWithGoogle } from '@/src/auth/service';
+import { GoogleSignInButton } from '@/src/auth/GoogleButton';
+import type { GoogleProfile } from '@/src/auth/google';
 import { useAuth } from '@/src/auth/context';
 import { AuthScreen, AuthField, PrimaryButton, LinkButton } from '@/src/auth/ui';
 import { useAppTheme } from '@/src/theme';
@@ -15,6 +17,18 @@ export default function SignUpScreen() {
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<{ userId: string; code: string } | null>(null);
+
+  const handleGoogle = async (profile: GoogleProfile) => {
+    try {
+      setBusy(true);
+      await signInWithGoogle(profile);
+      await refresh();
+    } catch (err: any) {
+      Alert.alert('Google sign-in failed', err.message || 'Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async () => {
     if (password !== confirm) {
@@ -59,6 +73,11 @@ export default function SignUpScreen() {
 
   return (
     <AuthScreen title="Create account" subtitle="Your expenses are private to this account and stored on this device.">
+      <GoogleSignInButton
+        containerId="gsi-signup"
+        onProfile={handleGoogle}
+        onError={(m) => Alert.alert('Google sign-in failed', m)}
+      />
       <AuthField label="Name" value={name} onChangeText={setName} autoCapitalize="words" />
       <AuthField
         label="Email"

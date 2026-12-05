@@ -1,5 +1,6 @@
 import { openDatabaseAsync, SQLiteDatabase } from 'expo-sqlite';
 import * as Crypto from 'expo-crypto';
+import type { GoogleProfile } from './google';
 import {
   hashSecret,
   makeRecoveryCode,
@@ -13,6 +14,7 @@ export interface Session {
   name: string;
   email: string;
   dbName: string;
+  hasPassword: boolean;
 }
 
 interface UserRow {
@@ -24,6 +26,7 @@ interface UserRow {
   recovery_salt: string;
   recovery_hash: string;
   db_name: string;
+  google_sub: string | null;
 }
 
 // The first account adopts the data that existed before accounts were added.
@@ -53,13 +56,24 @@ async function authDb(): Promise<SQLiteDatabase> {
         user_id TEXT NOT NULL
       );
     `);
+    const cols = await db.getAllAsync<{ name: string }>('PRAGMA table_info(users)');
+    if (!cols.some((c) => c.name === 'google_sub')) {
+      await db.execAsync('ALTER TABLE users ADD COLUMN google_sub TEXT');
+    }
+    await db.execAsync('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)');
     _authDb = db;
   }
   return _authDb;
 }
 
 function toSession(u: UserRow): Session {
-  return { userId: u.id, name: u.name, email: u.email, dbName: u.db_name };
+  return {
+    userId: u.id,
+    name: u.name,
+    email: u.email,
+    dbName: u.db_name,
+    hasPassword: u.password_hash !== '',
+  };
 }
 
 function validatePassword(password: string): void {
@@ -132,6 +146,9 @@ export async function establishSession(userId: string): Promise<void> {
 
 export async function signIn(email: string, password: string): Promise<void> {
   const user = await findUserByEmail(cleanEmail(email));
+  if (user && user.password_hash === '') {
+    throw new Error('This account signs in with Google.');
+  }
   if (!user || !safeEqual(hashSecret(password, user.salt), user.password_hash)) {
     throw new Error('Email or password is incorrect.');
   }
@@ -159,6 +176,7 @@ export async function resetPassword(input: {
 }): Promise<string> {
   const user = await findUserByEmail(cleanEmail(input.email));
   if (!user) throw new Error('No account found with this email.');
+  if (!user.recovery_hash) throw new Error('This account signs in with Google and has no recovery code.');
 
   const codeOk = safeEqual(
     hashSecret(normalizeRecoveryCode(input.recoveryCode), user.recovery_salt),
@@ -191,6 +209,9 @@ export async function changePassword(
 ): Promise<void> {
   const user = await findUserById(userId);
   if (!user) throw new Error('Account not found.');
+  if (user.password_hash === '') {
+    throw new Error('This account signs in with Google. Password changes are not available.');
+  }
   if (!safeEqual(hashSecret(currentPassword, user.salt), user.password_hash)) {
     throw new Error('Current password is incorrect.');
   }
@@ -209,4 +230,36 @@ export async function updateName(userId: string, name: string): Promise<void> {
   if (!clean) throw new Error('Name cannot be empty.');
   const db = await authDb();
   await db.runAsync('UPDATE users SET name = ? WHERE id = ?', [clean, userId]);
+}
+
+/** Signs in (or creates) the account for a verified Google profile. */
+export async function signInWithGoogle(profile: GoogleProfile): Promise<void> {
+  const db = await authDb();
+  let user = await db.getFirstAsync<UserRow>('SELECT * FROM users WHERE google_sub = ?', [profile.sub]);
+
+  // An existing account with the same verified email is linked to this Google sign-in.
+  if (!user && profile.emailVerified && profile.email) {
+    user = await findUserByEmail(profile.email);
+    if (user) {
+      await db.runAsync('UPDATE users SET google_sub = ? WHERE id = ?', [profile.sub, user.id]);
+    }
+  }
+
+  if (!user) {
+    if (!profile.emailVerified || !profile.email) {
+      throw new Error('Your Google account email is not verified.');
+    }
+    const count = await db.getFirstAsync<{ c: number }>('SELECT COUNT(*) AS c FROM users');
+    const id = Crypto.randomUUID();
+    const dbName = (count?.c ?? 0) === 0 ? LEGACY_DB_NAME : `expense_tracker_${id}.db`;
+    await db.runAsync(
+      `INSERT INTO users (id, email, name, salt, password_hash, recovery_salt, recovery_hash, db_name, created_at, google_sub)
+       VALUES (?, ?, ?, '', '', '', '', ?, ?, ?)`,
+      [id, profile.email, profile.name.trim() || profile.email, dbName, new Date().toISOString(), profile.sub]
+    );
+    user = await findUserById(id);
+  }
+
+  if (!user) throw new Error('Could not create the account.');
+  await establishSession(user.id);
 }

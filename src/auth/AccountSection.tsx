@@ -63,22 +63,29 @@ export function AccountSection() {
         </TouchableOpacity>
       </View>
 
-      <TouchableOpacity onPress={() => setPwOpen((o) => !o)} style={styles.toggle}>
-        <Text style={{ color: colors.primary, fontWeight: '700' }}>
-          {pwOpen ? 'Cancel password change' : 'Change password'}
-        </Text>
-      </TouchableOpacity>
-
-      {pwOpen ? (
-        <View>
-          <TextInput style={[...input, styles.mb]} placeholder="Current password" placeholderTextColor={colors.textSecondary} secureTextEntry value={current} onChangeText={setCurrent} autoCapitalize="none" />
-          <TextInput style={[...input, styles.mb]} placeholder="New password (8+ characters)" placeholderTextColor={colors.textSecondary} secureTextEntry value={next} onChangeText={setNext} autoCapitalize="none" />
-          <TextInput style={[...input, styles.mb]} placeholder="Confirm new password" placeholderTextColor={colors.textSecondary} secureTextEntry value={confirm} onChangeText={setConfirm} autoCapitalize="none" />
-          <TouchableOpacity style={[styles.button, { backgroundColor: colors.primary }]} onPress={savePassword}>
-            <Text style={styles.buttonText}>Update password</Text>
+      {session.hasPassword ? (
+        <>
+          <TouchableOpacity onPress={() => setPwOpen((o) => !o)} style={styles.toggle}>
+            <Text style={{ color: colors.primary, fontWeight: '700' }}>
+              {pwOpen ? 'Cancel password change' : 'Change password'}
+            </Text>
           </TouchableOpacity>
-        </View>
-      ) : null}
+          {pwOpen ? (
+            <View>
+              <TextInput style={[...input, styles.mb]} placeholder="Current password" placeholderTextColor={colors.textSecondary} secureTextEntry value={current} onChangeText={setCurrent} autoCapitalize="none" />
+              <TextInput style={[...input, styles.mb]} placeholder="New password (8+ characters)" placeholderTextColor={colors.textSecondary} secureTextEntry value={next} onChangeText={setNext} autoCapitalize="none" />
+              <TextInput style={[...input, styles.mb]} placeholder="Confirm new password" placeholderTextColor={colors.textSecondary} secureTextEntry value={confirm} onChangeText={setConfirm} autoCapitalize="none" />
+              <TouchableOpacity style={[styles.button, { backgroundColor: colors.primary }]} onPress={savePassword}>
+                <Text style={styles.buttonText}>Update password</Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+        </>
+      ) : (
+        <Text style={[styles.sub, { color: colors.textSecondary, marginTop: 8 }]}>
+          You sign in with Google, so there is no app password to change.
+        </Text>
+      )}
 
       <TouchableOpacity style={[styles.button, { backgroundColor: colors.danger }]} onPress={confirmSignOut}>
         <Text style={styles.buttonText}>Sign out</Text>
