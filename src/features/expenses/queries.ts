@@ -212,12 +212,10 @@ export async function updateExpense(
   id: string,
   data: Partial<Omit<InsertExpense, 'id' | 'createdAt'>>
 ): Promise<void> {
-  const now = new Date().toISOString();
   await db
     .update(expenses)
     .set({
       ...data,
-      updatedAt: now,
     })
     .where(eq(expenses.id, id));
 }

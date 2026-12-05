@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -10,6 +10,15 @@ import { Alert } from '@/src/lib/alert';
 import { useAuth } from './context';
 import { updateName, changePassword } from './service';
 import { useAppTheme } from '@/src/theme';
+import { cloudEnabled } from '@/src/cloud/supabase';
+import { getSyncState, subscribeSync, syncNow, SyncState } from '@/src/cloud/sync';
+
+function describeSync(s: SyncState): string {
+  if (s.status === 'syncing') return 'Syncing…';
+  if (s.status === 'error') return `Sync problem: ${s.error}`;
+  if (s.lastSynced) return `Last synced ${new Date(s.lastSynced).toLocaleTimeString()}`;
+  return 'Not synced yet';
+}
 
 export function AccountSection() {
   const { colors } = useAppTheme();
@@ -19,6 +28,9 @@ export function AccountSection() {
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [sync, setSync] = useState<SyncState>(getSyncState());
+
+  useEffect(() => subscribeSync(setSync), []);
 
   if (!session) return null;
 
@@ -94,6 +106,17 @@ export function AccountSection() {
         </Text>
       )}
 
+      {cloudEnabled() ? (
+        <View style={styles.syncRow}>
+          <Text style={[styles.sub, styles.flex, { color: colors.textSecondary, marginBottom: 0 }]}>
+            {describeSync(sync)}
+          </Text>
+          <TouchableOpacity style={[styles.smallBtn, { backgroundColor: colors.primary }]} onPress={() => syncNow()}>
+            <Text style={styles.smallBtnText}>Sync now</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
       <TouchableOpacity style={[styles.button, { backgroundColor: colors.danger }]} onPress={confirmSignOut}>
         <Text style={styles.buttonText}>Sign out</Text>
       </TouchableOpacity>
@@ -110,6 +133,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   input: { paddingHorizontal: 14, paddingVertical: 12, borderRadius: 12, fontSize: 15 },
   mb: { marginBottom: 8 },
+  syncRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 },
   smallBtn: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: 12 },
   smallBtnText: { color: '#FFF', fontWeight: '700' },
   toggle: { paddingVertical: 12 },

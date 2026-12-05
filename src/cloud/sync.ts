@@ -75,11 +75,6 @@ function toIso(value: unknown): string | null {
   return isNaN(d.getTime()) ? null : d.toISOString();
 }
 
-/** While on, the change triggers stay quiet, so applying remote data does not mark it for upload. */
-async function setApplying(a: Adapter, on: boolean): Promise<void> {
-  await a.runAsync("INSERT OR REPLACE INTO settings (key, value) VALUES ('sync_applying', ?)", [on ? '1' : '0']);
-}
-
 async function getSetting(a: Adapter, key: string): Promise<string | null> {
   const row = await a.getFirstAsync<{ value: string }>('SELECT value FROM settings WHERE key = ?', [key]);
   return row?.value ?? null;
@@ -96,6 +91,8 @@ async function applyRemote(a: Adapter, table: string, row: any): Promise<void> {
     `SELECT updated_at, sync_dirty FROM ${table} WHERE id = ?`,
     [row.id]
   );
+  // Same version already here: nothing to do.
+  if (local && Date.parse(local.updated_at) === Date.parse(row.updated_at)) return;
   if (local && local.sync_dirty === 1 && Date.parse(local.updated_at) > Date.parse(row.updated_at)) return;
 
   if (row.deleted_at != null && !spec.cols.includes('deleted_at')) {
@@ -131,12 +128,7 @@ async function pullTable(a: Adapter, client: any, table: string): Promise<void> 
     if (error) throw new Error(`${table} download: ${error.message}`);
     if (!data || data.length === 0) return;
 
-    await setApplying(a, true);
-    try {
-      for (const row of data) await applyRemote(a, table, row);
-    } finally {
-      await setApplying(a, false);
-    }
+    for (const row of data) await applyRemote(a, table, row);
     cursor = toIso(data[data.length - 1].updated_at) ?? cursor;
     await setSetting(a, key, cursor);
     if (data.length < PAGE) return;
@@ -161,13 +153,8 @@ async function pushTable(a: Adapter, client: any, userId: string, table: string)
     if (error) throw new Error(`${table} upload: ${error.message}`);
 
     // Clear the flag only if the row did not change while uploading.
-    await setApplying(a, true);
-    try {
-      for (const r of rows) {
-        await a.runAsync(`UPDATE ${table} SET sync_dirty = 0 WHERE id = ? AND updated_at = ?`, [r.id, r.updated_at]);
-      }
-    } finally {
-      await setApplying(a, false);
+    for (const r of rows) {
+      await a.runAsync(`UPDATE ${table} SET sync_dirty = 0 WHERE id = ? AND updated_at = ?`, [r.id, r.updated_at]);
     }
     if (rows.length < PAGE) return;
   }

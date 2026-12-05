@@ -35,22 +35,26 @@ async function ensureSyncColumns(adapter: Adapter): Promise<void> {
 }
 
 async function ensureSyncTriggers(adapter: Adapter): Promise<void> {
-  const notApplying = `(SELECT value FROM settings WHERE key = 'sync_applying') IS NOT '1'`;
   const now = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
   for (const table of SYNCED_TABLES) {
+    // Recreated every time, so databases made by earlier versions get the current rules.
+    // A user's edit leaves updated_at and sync_dirty unchanged, so it is marked for upload.
+    // Sync's own writes always change one of those two, so the trigger skips them.
     await adapter.execAsync(`
-      CREATE TRIGGER IF NOT EXISTS sync_${table}_insert AFTER INSERT ON ${table}
-      WHEN ${notApplying}
+      DROP TRIGGER IF EXISTS sync_${table}_insert;
+      DROP TRIGGER IF EXISTS sync_${table}_update;
+      DROP TRIGGER IF EXISTS sync_${table}_delete;
+      CREATE TRIGGER sync_${table}_insert AFTER INSERT ON ${table}
+      WHEN NEW.sync_dirty = 1
       BEGIN
         UPDATE ${table} SET updated_at = ${now}, sync_dirty = 1 WHERE id = NEW.id;
       END;
-      CREATE TRIGGER IF NOT EXISTS sync_${table}_update AFTER UPDATE ON ${table}
-      WHEN ${notApplying}
+      CREATE TRIGGER sync_${table}_update AFTER UPDATE ON ${table}
+      WHEN NEW.updated_at = OLD.updated_at AND NEW.sync_dirty = OLD.sync_dirty
       BEGIN
         UPDATE ${table} SET updated_at = ${now}, sync_dirty = 1 WHERE id = NEW.id;
       END;
-      CREATE TRIGGER IF NOT EXISTS sync_${table}_delete AFTER DELETE ON ${table}
-      WHEN ${notApplying}
+      CREATE TRIGGER sync_${table}_delete AFTER DELETE ON ${table}
       BEGIN
         INSERT OR REPLACE INTO sync_tombstones (table_name, id, deleted_at)
         VALUES ('${table}', OLD.id, ${now});
