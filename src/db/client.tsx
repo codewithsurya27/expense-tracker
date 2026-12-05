@@ -34,7 +34,8 @@ function isAccessHandleLockError(err: unknown): boolean {
   return (
     msg.includes('createSyncAccessHandle') ||
     msg.includes('Access Handle') ||
-    msg.includes('NoModificationAllowedError')
+    msg.includes('NoModificationAllowedError') ||
+    msg.includes('sqlite3_open_v2')
   );
 }
 
@@ -76,10 +77,20 @@ export async function getExpoDbAsync(): Promise<SQLiteDatabase> {
       } catch (err) {
         // On web refresh, the previous page's worker may still be releasing its OPFS handle.
         if (Platform.OS === 'web' && isAccessHandleLockError(err)) {
-          await new Promise((resolve) => setTimeout(resolve, 400));
-          const database = await openDatabaseAsync(_dbName);
-          _expoDb = database;
-          return database;
+          // The previous connection can take a moment to release the file; retry a few times.
+          let lastErr: unknown = err;
+          for (let attempt = 1; attempt <= 4; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 500 * attempt));
+            try {
+              const database = await openDatabaseAsync(_dbName);
+              _expoDb = database;
+              return database;
+            } catch (retryErr) {
+              lastErr = retryErr;
+              if (!isAccessHandleLockError(retryErr)) break;
+            }
+          }
+          throw lastErr;
         }
         throw err;
       }
