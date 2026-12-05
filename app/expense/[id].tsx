@@ -20,7 +20,7 @@ import {
   softDeleteExpense,
 } from '@/src/features/expenses/queries';
 import { Category } from '@/src/db/schema';
-import { parseMoney, fromMinorUnits } from '@/src/lib/money';
+import { parseMoney, sanitizeAmountInput, fromMinorUnits } from '@/src/lib/money';
 import { useAppTheme } from '@/src/theme';
 
 const PAYMENT_METHODS = ['cash', 'card', 'upi', 'bank', 'other'] as const;
@@ -154,7 +154,7 @@ export default function EditExpenseModal() {
             placeholderTextColor={colors.textSecondary}
             keyboardType="decimal-pad"
             value={amountStr}
-            onChangeText={setAmountStr}
+            onChangeText={(t) => setAmountStr(sanitizeAmountInput(t))}
           />
         </View>
 

@@ -23,7 +23,7 @@ import {
 import { getAllCategories } from '@/src/features/categories/queries';
 import { Category } from '@/src/db/schema';
 import { MonthSwitcher } from '@/src/features/expenses/components/MonthSwitcher';
-import { formatMoney, toMinorUnits, parseMoney, fromMinorUnits } from '@/src/lib/money';
+import { formatMoney, toMinorUnits, parseMoney, sanitizeAmountInput, fromMinorUnits } from '@/src/lib/money';
 import { useAppTheme } from '@/src/theme';
 
 export default function BudgetsScreen() {
@@ -268,7 +268,7 @@ export default function BudgetsScreen() {
               placeholder="e.g. 15000"
               placeholderTextColor={colors.textSecondary}
               value={amountInput}
-              onChangeText={setAmountInput}
+              onChangeText={(t) => setAmountInput(sanitizeAmountInput(t))}
             />
 
             <TouchableOpacity

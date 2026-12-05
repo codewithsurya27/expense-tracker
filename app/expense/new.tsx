@@ -16,7 +16,7 @@ import { getAllCategories } from '@/src/features/categories/queries';
 import { createExpense } from '@/src/features/expenses/queries';
 import { getDefaultCurrency } from '@/src/features/settings/queries';
 import { Category } from '@/src/db/schema';
-import { parseMoney } from '@/src/lib/money';
+import { parseMoney, sanitizeAmountInput } from '@/src/lib/money';
 import { getLocalDate } from '@/src/lib/dates';
 import { useAppTheme } from '@/src/theme';
 
@@ -148,7 +148,7 @@ export default function NewEntryModal() {
             placeholderTextColor={colors.textSecondary}
             keyboardType="decimal-pad"
             value={amountStr}
-            onChangeText={setAmountStr}
+            onChangeText={(t) => setAmountStr(sanitizeAmountInput(t))}
             autoFocus
           />
         </View>

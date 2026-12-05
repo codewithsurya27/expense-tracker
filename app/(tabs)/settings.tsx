@@ -21,6 +21,7 @@ import { getExpensesForMonth } from '@/src/features/expenses/queries';
 import { expensesToCSV, shareCSV } from '@/src/lib/csv';
 import { useUIStore } from '@/src/store/ui';
 import { useAppTheme } from '@/src/theme';
+import { AccountSection } from '@/src/auth/AccountSection';
 
 export default function SettingsScreen() {
   const { colors } = useAppTheme();
@@ -123,6 +124,8 @@ export default function SettingsScreen() {
             })}
           </View>
         </View>
+
+        <AccountSection />
 
         {/* Security */}
         <View style={[styles.sectionCard, { backgroundColor: colors.surface }]}>

@@ -11,6 +11,23 @@ let _expoDbPromise: Promise<SQLiteDatabase> | null = null;
 let _initPromise: Promise<void> | null = null;
 let _db: ReturnType<typeof drizzleExpo<typeof schema>> | ReturnType<typeof drizzleProxy<typeof schema>> | null = null;
 let _unloadRegistered = false;
+let _dbName = 'expense_tracker.db';
+
+/**
+ * Switches to a different database file (one per account). Closes the previous connection.
+ */
+export function setActiveDbName(name: string): void {
+  if (name === _dbName) return;
+  _dbName = name;
+  const old = _expoDb;
+  _expoDb = null;
+  _expoDbPromise = null;
+  _initPromise = null;
+  _db = null;
+  if (old) {
+    old.closeAsync().catch(() => {});
+  }
+}
 
 function isAccessHandleLockError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err);
@@ -40,7 +57,7 @@ function registerWebUnloadCleanup(): void {
 
 export function getExpoDb(): SQLiteDatabase {
   if (!_expoDb) {
-    _expoDb = openDatabaseSync('expense_tracker.db');
+    _expoDb = openDatabaseSync(_dbName);
   }
   return _expoDb;
 }
@@ -53,14 +70,14 @@ export async function getExpoDbAsync(): Promise<SQLiteDatabase> {
     _expoDbPromise = (async () => {
       registerWebUnloadCleanup();
       try {
-        const database = await openDatabaseAsync('expense_tracker.db');
+        const database = await openDatabaseAsync(_dbName);
         _expoDb = database;
         return database;
       } catch (err) {
         // On web refresh, the previous page's worker may still be releasing its OPFS handle.
         if (Platform.OS === 'web' && isAccessHandleLockError(err)) {
           await new Promise((resolve) => setTimeout(resolve, 400));
-          const database = await openDatabaseAsync('expense_tracker.db');
+          const database = await openDatabaseAsync(_dbName);
           _expoDb = database;
           return database;
         }
@@ -215,9 +232,10 @@ async function initializeSchema(): Promise<void> {
 
 interface DatabaseProviderProps {
   children: React.ReactNode;
+  dbName: string;
 }
 
-export function DatabaseProvider({ children }: DatabaseProviderProps) {
+export function DatabaseProvider({ children, dbName }: DatabaseProviderProps) {
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -225,6 +243,7 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
   useEffect(() => {
     let mounted = true;
     setError(null);
+    setActiveDbName(dbName);
     initializeSchema()
       .then(() => {
         if (mounted) setIsReady(true);
@@ -236,7 +255,7 @@ export function DatabaseProvider({ children }: DatabaseProviderProps) {
     return () => {
       mounted = false;
     };
-  }, [attempt]);
+  }, [attempt, dbName]);
 
   if (error) {
     const isTabLock = isAccessHandleLockError(error);
