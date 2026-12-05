@@ -1,0 +1,294 @@
+import React, { useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
+import { getAllCategories } from '@/src/features/categories/queries';
+import { createExpense } from '@/src/features/expenses/queries';
+import { getDefaultCurrency } from '@/src/features/settings/queries';
+import { Category } from '@/src/db/schema';
+import { parseMoney } from '@/src/lib/money';
+import { getLocalDate } from '@/src/lib/dates';
+import { useAppTheme } from '@/src/theme';
+
+const PAYMENT_METHODS = ['cash', 'card', 'upi', 'bank', 'other'] as const;
+
+export default function NewExpenseModal() {
+  const { colors } = useAppTheme();
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [selectedCatId, setSelectedCatId] = useState<string>('');
+  const [amountStr, setAmountStr] = useState<string>('');
+  const [note, setNote] = useState<string>('');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'upi' | 'bank' | 'other'>('cash');
+  const [currency, setCurrency] = useState<string>('INR');
+  const [localDate, setLocalDate] = useState<string>(getLocalDate());
+  const [saving, setSaving] = useState<boolean>(false);
+
+  useEffect(() => {
+    getAllCategories().then((cats) => {
+      setCategories(cats);
+      if (cats.length > 0) setSelectedCatId(cats[0].id);
+    });
+    getDefaultCurrency().then(setCurrency);
+  }, []);
+
+  const handleSave = async () => {
+    const minorUnits = parseMoney(amountStr);
+    if (minorUnits <= 0) {
+      Alert.alert('Invalid Amount', 'Please input an expense amount greater than 0.');
+      return;
+    }
+    if (!selectedCatId) {
+      Alert.alert('Select Category', 'Please select a category for this transaction.');
+      return;
+    }
+
+    try {
+      setSaving(true);
+      await createExpense({
+        amountMinor: minorUnits,
+        currency,
+        categoryId: selectedCatId,
+        note,
+        localDate,
+        occurredAt: new Date().toISOString(),
+        paymentMethod,
+        recurringId: null,
+      });
+
+      try {
+        await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch {}
+
+      router.back();
+    } catch (err: any) {
+      Alert.alert('Save Failed', err.message || 'Could not record expense.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
+      {/* Top action header */}
+      <View style={styles.header}>
+        <TouchableOpacity onPress={() => router.back()} style={styles.closeBtn}>
+          <Ionicons name="close" size={24} color={colors.text} />
+        </TouchableOpacity>
+        <Text style={[styles.title, { color: colors.text }]}>Add Expense</Text>
+        <TouchableOpacity
+          onPress={handleSave}
+          disabled={saving}
+          style={[styles.saveHeaderBtn, { backgroundColor: colors.primary }]}
+        >
+          <Text style={styles.saveHeaderText}>Save</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Amount Input */}
+        <View style={[styles.amountCard, { backgroundColor: colors.surface }]}>
+          <Text style={[styles.currencyLabel, { color: colors.textSecondary }]}>
+            {currency}
+          </Text>
+          <TextInput
+            style={[styles.amountInput, { color: colors.text }]}
+            placeholder="0.00"
+            placeholderTextColor={colors.textSecondary}
+            keyboardType="decimal-pad"
+            value={amountStr}
+            onChangeText={setAmountStr}
+            autoFocus
+          />
+        </View>
+
+        {/* Category selector */}
+        <Text style={[styles.label, { color: colors.textSecondary }]}>Category</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.catScroll}>
+          {categories.map((c) => {
+            const isSelected = selectedCatId === c.id;
+            return (
+              <TouchableOpacity
+                key={c.id}
+                style={[
+                  styles.catChip,
+                  { backgroundColor: colors.surface },
+                  isSelected && { backgroundColor: c.color },
+                ]}
+                onPress={() => setSelectedCatId(c.id)}
+              >
+                <Ionicons
+                  name={(c.icon as any) || 'pricetag'}
+                  size={18}
+                  color={isSelected ? '#FFF' : c.color}
+                />
+                <Text
+                  style={[
+                    styles.catChipText,
+                    { color: isSelected ? '#FFF' : colors.text },
+                    isSelected && { fontWeight: '700' },
+                  ]}
+                >
+                  {c.name}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* Payment method */}
+        <Text style={[styles.label, { color: colors.textSecondary }]}>Payment Method</Text>
+        <View style={styles.methodsRow}>
+          {PAYMENT_METHODS.map((m) => {
+            const isSelected = paymentMethod === m;
+            return (
+              <TouchableOpacity
+                key={m}
+                style={[
+                  styles.methodBtn,
+                  { backgroundColor: colors.surface },
+                  isSelected && { backgroundColor: colors.primary },
+                ]}
+                onPress={() => setPaymentMethod(m)}
+              >
+                <Text
+                  style={[
+                    styles.methodBtnText,
+                    { color: isSelected ? '#FFF' : colors.text },
+                    isSelected && { fontWeight: '700' },
+                  ]}
+                >
+                  {m.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Date Input */}
+        <Text style={[styles.label, { color: colors.textSecondary }]}>Date (YYYY-MM-DD)</Text>
+        <TextInput
+          style={[styles.textInput, { backgroundColor: colors.surface, color: colors.text }]}
+          value={localDate}
+          onChangeText={setLocalDate}
+        />
+
+        {/* Optional Note */}
+        <Text style={[styles.label, { color: colors.textSecondary }]}>Note (Optional)</Text>
+        <TextInput
+          style={[styles.textInput, { backgroundColor: colors.surface, color: colors.text }]}
+          placeholder="What was this for?"
+          placeholderTextColor={colors.textSecondary}
+          value={note}
+          onChangeText={setNote}
+        />
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+  },
+  closeBtn: {
+    padding: 6,
+  },
+  title: {
+    fontSize: 18,
+    fontWeight: '700',
+  },
+  saveHeaderBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  saveHeaderText: {
+    color: '#FFF',
+    fontWeight: '700',
+    fontSize: 14,
+  },
+  scrollContent: {
+    paddingHorizontal: 16,
+    paddingBottom: 40,
+  },
+  amountCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 32,
+    borderRadius: 20,
+    marginVertical: 12,
+  },
+  currencyLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  amountInput: {
+    fontSize: 48,
+    fontWeight: '800',
+    marginTop: 4,
+    textAlign: 'center',
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+    marginTop: 16,
+    marginBottom: 8,
+  },
+  catScroll: {
+    flexDirection: 'row',
+    marginBottom: 8,
+  },
+  catChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    marginRight: 8,
+    gap: 6,
+  },
+  catChipText: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  methodsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  methodBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+  },
+  methodBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  textInput: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderRadius: 14,
+    fontSize: 15,
+  },
+});
