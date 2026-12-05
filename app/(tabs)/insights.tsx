@@ -16,6 +16,8 @@ import {
   useTopExpenses,
 } from '@/src/features/expenses/hooks';
 import { MonthSwitcher } from '@/src/features/expenses/components/MonthSwitcher';
+import { useInsights } from '@/src/features/insights/hook';
+import { InsightCards } from '@/src/features/insights/components/InsightCards';
 import { ExpenseItem } from '@/src/features/expenses/components/ExpenseItem';
 import { formatMoney, fromMinorUnits } from '@/src/lib/money';
 import { useAppTheme } from '@/src/theme';
@@ -31,14 +33,17 @@ export default function InsightsScreen() {
   const { data: monthTotals, loading: loadingMonths, refetch: refetchMonths } = useLast6MonthTotals();
   const { topList, loading: loadingTop, refetch: refetchTop } = useTopExpenses(selectedMonth, 5);
 
-  const refreshing = loadingCat || loadingMonths || loadingTop;
+  const { data: insights, loading: loadingInsights, refetch: refetchInsights } = useInsights(selectedMonth);
+
+  const refreshing = loadingCat || loadingMonths || loadingTop || loadingInsights;
 
   useFocusEffect(
     useCallback(() => {
       refetchCat();
       refetchMonths();
       refetchTop();
-    }, [refetchCat, refetchMonths, refetchTop])
+      refetchInsights();
+    }, [refetchCat, refetchMonths, refetchTop, refetchInsights])
   );
 
   // Prepare Pie chart data
@@ -79,12 +84,15 @@ export default function InsightsScreen() {
               refetchCat();
               refetchMonths();
               refetchTop();
+              refetchInsights();
             }}
           />
         }
         contentContainerStyle={{ paddingBottom: 100 }}
       >
         <MonthSwitcher />
+
+        {insights ? <InsightCards data={insights} /> : null}
 
         {/* Section 1: Category Breakdown */}
         <View style={[styles.chartCard, { backgroundColor: colors.surface }]}>
