@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { Alert, Text, View, StyleSheet } from 'react-native';
+import {
+  Text,
+  View,
+  StyleSheet,
+} from 'react-native';
+import { Alert } from '@/src/lib/alert';
 import { router } from 'expo-router';
 import { signUp, establishSession, signInWithGoogle } from '@/src/auth/service';
 import { GoogleSignInButton } from '@/src/auth/GoogleButton';
