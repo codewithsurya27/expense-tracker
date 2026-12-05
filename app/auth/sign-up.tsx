@@ -18,10 +18,10 @@ export default function SignUpScreen() {
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<{ userId: string; code: string } | null>(null);
 
-  const handleGoogle = async (profile: GoogleProfile) => {
+  const handleGoogle = async (profile: GoogleProfile, credential: string) => {
     try {
       setBusy(true);
-      await signInWithGoogle(profile);
+      await signInWithGoogle(profile, credential);
       await refresh();
     } catch (err: any) {
       Alert.alert('Google sign-in failed', err.message || 'Please try again.');
@@ -38,6 +38,11 @@ export default function SignUpScreen() {
     try {
       setBusy(true);
       const res = await signUp({ name, email, password });
+      if (!res.recoveryCode) {
+        // Cloud accounts are signed in right away and have no recovery code.
+        await refresh();
+        return;
+      }
       setCreated({ userId: res.userId, code: res.recoveryCode });
     } catch (err: any) {
       Alert.alert('Could not create account', err.message || 'Please try again.');

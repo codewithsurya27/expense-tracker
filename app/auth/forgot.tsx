@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Alert } from 'react-native';
 import { router } from 'expo-router';
-import { resetPassword } from '@/src/auth/service';
+import { resetPassword, sendPasswordReset } from '@/src/auth/service';
+import { cloudEnabled } from '@/src/cloud/supabase';
 import { AuthScreen, AuthField, PrimaryButton, LinkButton } from '@/src/auth/ui';
 
 export default function ForgotPasswordScreen() {
@@ -12,6 +13,20 @@ export default function ForgotPasswordScreen() {
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    if (cloudEnabled()) {
+      try {
+        setBusy(true);
+        await sendPasswordReset(email);
+        Alert.alert('Check your email', 'We sent you a link to reset your password.', [
+          { text: 'OK', onPress: () => router.replace('/auth/sign-in') },
+        ]);
+      } catch (err: any) {
+        Alert.alert('Could not send the email', err.message || 'Please try again.');
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
     if (password !== confirm) {
       Alert.alert('Passwords do not match', 'Please re-enter the same password.');
       return;
@@ -43,6 +58,8 @@ export default function ForgotPasswordScreen() {
         autoCapitalize="none"
         keyboardType="email-address"
       />
+      {cloudEnabled() ? null : (
+      <>
       <AuthField
         label="Recovery code"
         value={code}
@@ -52,6 +69,8 @@ export default function ForgotPasswordScreen() {
       />
       <AuthField label="New password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" />
       <AuthField label="Confirm new password" value={confirm} onChangeText={setConfirm} secureTextEntry autoCapitalize="none" />
+      </>
+      )}
       <PrimaryButton label="Reset password" onPress={submit} disabled={busy} />
       <LinkButton label="Back to sign in" onPress={() => router.back()} />
     </AuthScreen>

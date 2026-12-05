@@ -30,7 +30,7 @@ function AppGate() {
     if (!ready) return;
     const inAuth = segments[0] === 'auth';
     if (!session && !inAuth) router.replace('/auth/sign-in');
-    else if (session && inAuth) router.replace('/');
+    else if (session && inAuth && segments[1] !== 'reset') router.replace('/');
   }, [ready, session, segments, router]);
 
   if (!ready) {

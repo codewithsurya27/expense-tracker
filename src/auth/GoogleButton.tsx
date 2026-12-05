@@ -12,7 +12,7 @@ export function GoogleSignInButton({
   onError,
 }: {
   containerId: string;
-  onProfile: (profile: GoogleProfile) => void;
+  onProfile: (profile: GoogleProfile, credential: string) => void;
   onError: (message: string) => void;
 }) {
   const clientId = googleClientId();
@@ -36,7 +36,7 @@ export function GoogleSignInButton({
         ux_mode: 'popup',
         callback: (resp: { credential: string }) => {
           try {
-            onProfile(decodeGoogleCredential(resp.credential, clientId));
+            onProfile(decodeGoogleCredential(resp.credential, clientId), resp.credential);
           } catch (err: any) {
             onError(err.message || 'Google sign-in failed.');
           }

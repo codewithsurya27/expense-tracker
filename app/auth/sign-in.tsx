@@ -13,10 +13,10 @@ export default function SignInScreen() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const handleGoogle = async (profile: GoogleProfile) => {
+  const handleGoogle = async (profile: GoogleProfile, credential: string) => {
     try {
       setBusy(true);
-      await signInWithGoogle(profile);
+      await signInWithGoogle(profile, credential);
       await refresh();
     } catch (err: any) {
       Alert.alert('Google sign-in failed', err.message || 'Please try again.');

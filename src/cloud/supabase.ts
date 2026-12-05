@@ -8,7 +8,12 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_KEY;
 export const supabase: SupabaseClient | null =
   url && key
     ? createClient(url, key, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          // Lets the password-reset link from email sign the user in on the reset page.
+          detectSessionInUrl: typeof window !== 'undefined',
+        },
       })
     : null;
 

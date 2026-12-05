@@ -1,6 +1,7 @@
 import { openDatabaseAsync, SQLiteDatabase } from 'expo-sqlite';
 import * as Crypto from 'expo-crypto';
 import type { GoogleProfile } from './google';
+import { supabase, cloudEnabled } from '@/src/cloud/supabase';
 import {
   hashSecret,
   makeRecoveryCode,
@@ -100,7 +101,17 @@ export async function signUp(input: {
   name: string;
   email: string;
   password: string;
-}): Promise<{ userId: string; recoveryCode: string }> {
+}): Promise<{ userId: string; recoveryCode: string | null }> {
+  if (cloudEnabled()) {
+    const { data, error } = await supabase!.auth.signUp({
+      email: cleanEmail(input.email),
+      password: input.password,
+      options: { data: { name: input.name.trim() } },
+    });
+    if (error) throw new Error(error.message);
+    if (!data.session) throw new Error('Check your email to confirm your account, then sign in.');
+    return { userId: data.user!.id, recoveryCode: null };
+  }
   const name = input.name.trim();
   const email = cleanEmail(input.email);
   if (!name) throw new Error('Please enter your name.');
@@ -145,6 +156,11 @@ export async function establishSession(userId: string): Promise<void> {
 }
 
 export async function signIn(email: string, password: string): Promise<void> {
+  if (cloudEnabled()) {
+    const { error } = await supabase!.auth.signInWithPassword({ email: cleanEmail(email), password });
+    if (error) throw new Error('Email or password is incorrect.');
+    return;
+  }
   const user = await findUserByEmail(cleanEmail(email));
   if (user && user.password_hash === '') {
     throw new Error('This account signs in with Google.');
@@ -156,11 +172,16 @@ export async function signIn(email: string, password: string): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
+  if (cloudEnabled()) {
+    await supabase!.auth.signOut();
+    return;
+  }
   const db = await authDb();
   await db.runAsync('DELETE FROM session');
 }
 
 export async function getCurrentSession(): Promise<Session | null> {
+  if (cloudEnabled()) return cloudSession();
   const db = await authDb();
   const row = await db.getFirstAsync<UserRow>(
     'SELECT u.* FROM session s JOIN users u ON u.id = s.user_id WHERE s.id = 1'
@@ -207,6 +228,18 @@ export async function changePassword(
   currentPassword: string,
   newPassword: string
 ): Promise<void> {
+  if (cloudEnabled()) {
+    const { data } = await supabase!.auth.getUser();
+    const check = await supabase!.auth.signInWithPassword({
+      email: data.user?.email ?? '',
+      password: currentPassword,
+    });
+    if (check.error) throw new Error('Current password is incorrect.');
+    validatePassword(newPassword);
+    const { error } = await supabase!.auth.updateUser({ password: newPassword });
+    if (error) throw new Error(error.message);
+    return;
+  }
   const user = await findUserById(userId);
   if (!user) throw new Error('Account not found.');
   if (user.password_hash === '') {
@@ -226,6 +259,13 @@ export async function changePassword(
 }
 
 export async function updateName(userId: string, name: string): Promise<void> {
+  if (cloudEnabled()) {
+    const clean = name.trim();
+    if (!clean) throw new Error('Name cannot be empty.');
+    const { error } = await supabase!.auth.updateUser({ data: { name: clean } });
+    if (error) throw new Error(error.message);
+    return;
+  }
   const clean = name.trim();
   if (!clean) throw new Error('Name cannot be empty.');
   const db = await authDb();
@@ -233,7 +273,12 @@ export async function updateName(userId: string, name: string): Promise<void> {
 }
 
 /** Signs in (or creates) the account for a verified Google profile. */
-export async function signInWithGoogle(profile: GoogleProfile): Promise<void> {
+export async function signInWithGoogle(profile: GoogleProfile, credential: string): Promise<void> {
+  if (cloudEnabled()) {
+    const { error } = await supabase!.auth.signInWithIdToken({ provider: 'google', token: credential });
+    if (error) throw new Error(error.message);
+    return;
+  }
   const db = await authDb();
   let user = await db.getFirstAsync<UserRow>('SELECT * FROM users WHERE google_sub = ?', [profile.sub]);
 
@@ -262,4 +307,33 @@ export async function signInWithGoogle(profile: GoogleProfile): Promise<void> {
 
   if (!user) throw new Error('Could not create the account.');
   await establishSession(user.id);
+}
+
+async function cloudSession(): Promise<Session | null> {
+  const { data } = await supabase!.auth.getSession();
+  const u = data.session?.user;
+  if (!u) return null;
+  return {
+    userId: u.id,
+    name: (u.user_metadata?.name as string) || u.email || '',
+    email: u.email ?? '',
+    // Each account gets its own local database file, used as a cache of the cloud data.
+    dbName: `expense_tracker_${u.id}.db`,
+    hasPassword: u.app_metadata?.provider === 'email',
+  };
+}
+
+/** Emails the user a link to set a new password. */
+export async function sendPasswordReset(email: string): Promise<void> {
+  const { error } = await supabase!.auth.resetPasswordForEmail(cleanEmail(email), {
+    redirectTo: `${window.location.origin}/auth/reset`,
+  });
+  if (error) throw new Error(error.message);
+}
+
+/** Sets the new password after the user opened the reset link. */
+export async function setNewPassword(password: string): Promise<void> {
+  validatePassword(password);
+  const { error } = await supabase!.auth.updateUser({ password });
+  if (error) throw new Error(error.message);
 }
