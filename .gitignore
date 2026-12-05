@@ -11,3 +11,6 @@ ios/
 dist/
 # web export and local build output
 dist-web/
+
+# JetBrains IDE files
+.idea/
